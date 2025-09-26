@@ -1,0 +1,567 @@
+
+' ====================================================================
+' PERSONAL EXPENSE TRACKER WITH DASHBOARD - VBA CODE
+' Created for 23-year-old single male with ₹27,500 salary
+' ====================================================================
+
+Option Explicit
+
+' Global Variables for Chart Management
+Dim ws As Worksheet
+Dim chartObj As ChartObject
+Dim rng As Range
+
+' ====================================================================
+' MAIN SUBROUTINE - Initialize the Expense Tracker
+' ====================================================================
+Sub Initialize_Expense_Tracker()
+    Application.ScreenUpdating = False
+    Application.DisplayAlerts = False
+
+    Call Create_Dashboard_Sheet
+    Call Create_Monthly_Template
+    Call Setup_Categories
+    Call Create_Dynamic_Charts
+    Call Apply_Conditional_Formatting
+
+    Application.ScreenUpdating = True
+    Application.DisplayAlerts = True
+
+    MsgBox "Personal Expense Tracker initialized successfully!" & vbNewLine & _
+           "Dashboard created with dynamic charts and monthly tracking.", vbInformation
+End Sub
+
+' ====================================================================
+' CREATE DASHBOARD SHEET
+' ====================================================================
+Sub Create_Dashboard_Sheet()
+    Dim wsDashboard As Worksheet
+
+    ' Delete existing dashboard if it exists
+    On Error Resume Next
+    Application.DisplayAlerts = False
+    Sheets("Dashboard").Delete
+    Application.DisplayAlerts = True
+    On Error GoTo 0
+
+    ' Create new dashboard sheet
+    Set wsDashboard = Sheets.Add(Before:=Sheets(1))
+    wsDashboard.Name = "Dashboard"
+
+    With wsDashboard
+        ' Set up dashboard layout and headers
+        .Range("A1").Value = "💰 PERSONAL EXPENSE DASHBOARD"
+        .Range("A1").Font.Size = 20
+        .Range("A1").Font.Bold = True
+        .Range("A1").Font.Color = RGB(255, 255, 255)
+        .Range("A1:M1").Merge
+        .Range("A1:M1").Interior.Color = RGB(68, 114, 196)
+        .Range("A1").HorizontalAlignment = xlCenter
+
+        ' Month selector
+        .Range("A3").Value = "Select Month:"
+        .Range("B3").Value = Format(Date, "mmmm yyyy")
+
+        ' Key metrics section
+        .Range("A5").Value = "KEY METRICS"
+        .Range("A5").Font.Size = 14
+        .Range("A5").Font.Bold = True
+        .Range("A5").Interior.Color = RGB(217, 225, 242)
+
+        ' Create KPI boxes
+        Call Create_KPI_Boxes(wsDashboard)
+
+        ' Set column widths for better appearance
+        .Columns("A:M").ColumnWidth = 12
+        .Columns("A").ColumnWidth = 15
+
+        ' Apply theme colors
+        .Tab.Color = RGB(68, 114, 196)
+    End With
+End Sub
+
+' ====================================================================
+' CREATE KPI BOXES FOR DASHBOARD
+' ====================================================================
+Sub Create_KPI_Boxes(ws As Worksheet)
+    Dim i As Integer
+    Dim boxRange As Range
+
+    ' KPI metrics data
+    Dim kpiLabels(1 To 4) As String
+    Dim kpiValues(1 To 4) As String
+
+    kpiLabels(1) = "💳 Total Budget"
+    kpiLabels(2) = "💸 Total Spent"
+    kpiLabels(3) = "💰 Savings"
+    kpiLabels(4) = "📊 Budget Variance"
+
+    kpiValues(1) = "₹27,500"
+    kpiValues(2) = "₹12,000"
+    kpiValues(3) = "₹15,500"
+    kpiValues(4) = "Under Budget"
+
+    ' Create KPI boxes
+    For i = 1 To 4
+        Set boxRange = ws.Range(ws.Cells(7, i * 3 - 1), ws.Cells(9, i * 3))
+
+        With boxRange
+            .Merge
+            .Value = kpiLabels(i) & vbNewLine & kpiValues(i)
+            .HorizontalAlignment = xlCenter
+            .VerticalAlignment = xlCenter
+            .Font.Size = 12
+            .Font.Bold = True
+            .Interior.Color = RGB(230, 240, 255)
+            .Borders.LineStyle = xlContinuous
+            .Borders.Weight = xlMedium
+            .Borders.Color = RGB(68, 114, 196)
+            .WrapText = True
+        End With
+    Next i
+End Sub
+
+' ====================================================================
+' CREATE MONTHLY TEMPLATE SHEET
+' ====================================================================
+Sub Create_Monthly_Template()
+    Dim wsTemplate As Worksheet
+    Dim currentMonth As String
+
+    currentMonth = Format(Date, "mmm yyyy")
+
+    ' Delete existing template if it exists
+    On Error Resume Next
+    Application.DisplayAlerts = False
+    Sheets(currentMonth).Delete
+    Application.DisplayAlerts = True
+    On Error GoTo 0
+
+    ' Create template sheet
+    Set wsTemplate = Sheets.Add(After:=Sheets("Dashboard"))
+    wsTemplate.Name = currentMonth
+
+    With wsTemplate
+        ' Header
+        .Range("A1").Value = "EXPENSE TRACKER - " & UCase(currentMonth)
+        .Range("A1").Font.Size = 16
+        .Range("A1").Font.Bold = True
+        .Range("A1:H1").Merge
+        .Range("A1").HorizontalAlignment = xlCenter
+        .Range("A1:H1").Interior.Color = RGB(146, 208, 80)
+
+        ' Budget vs Actual Header
+        .Range("A3").Value = "BUDGET vs ACTUAL"
+        .Range("A3").Font.Size = 14
+        .Range("A3").Font.Bold = True
+        .Range("A3:H3").Interior.Color = RGB(217, 225, 242)
+
+        ' Column headers for budget table
+        .Range("A4").Value = "Category"
+        .Range("B4").Value = "Budgeted (₹)"
+        .Range("C4").Value = "Actual (₹)"
+        .Range("D4").Value = "Difference (₹)"
+        .Range("E4").Value = "Percentage Used"
+        .Range("F4").Value = "Status"
+
+        ' Style headers
+        .Range("A4:F4").Font.Bold = True
+        .Range("A4:F4").Interior.Color = RGB(189, 215, 238)
+
+        ' Add budget categories with predefined amounts
+        Call Add_Budget_Categories(wsTemplate)
+
+        ' Transaction tracking section
+        .Range("A20").Value = "TRANSACTION TRACKER"
+        .Range("A20").Font.Size = 14
+        .Range("A20").Font.Bold = True
+        .Range("A20:H20").Interior.Color = RGB(217, 225, 242)
+
+        ' Transaction headers
+        .Range("A21").Value = "Date"
+        .Range("B21").Value = "Description"
+        .Range("C21").Value = "Category"
+        .Range("D21").Value = "Amount (₹)"
+        .Range("E21").Value = "Payment Method"
+        .Range("F21").Value = "Notes"
+
+        .Range("A21:F21").Font.Bold = True
+        .Range("A21:F21").Interior.Color = RGB(189, 215, 238)
+
+        ' Set column widths
+        .Columns("A").ColumnWidth = 18
+        .Columns("B:F").ColumnWidth = 15
+
+        ' Apply borders to tables
+        .Range("A4:F18").Borders.LineStyle = xlContinuous
+        .Range("A21:F35").Borders.LineStyle = xlContinuous
+
+        ' Tab color
+        .Tab.Color = RGB(146, 208, 80)
+    End With
+End Sub
+
+' ====================================================================
+' ADD BUDGET CATEGORIES WITH AMOUNTS
+' ====================================================================
+Sub Add_Budget_Categories(ws As Worksheet)
+    Dim categories(1 To 10) As String
+    Dim amounts(1 To 10) As Double
+    Dim i As Integer
+
+    ' Define categories and amounts based on user's budget
+    categories(1) = "🏠 Rent/Housing": amounts(1) = 5000
+    categories(2) = "🛒 Groceries/Food": amounts(2) = 2500
+    categories(3) = "⚡ Utilities": amounts(3) = 1000
+    categories(4) = "🚌 Transportation": amounts(4) = 1000
+    categories(5) = "🧴 Personal Care": amounts(5) = 500
+    categories(6) = "🎬 Entertainment": amounts(6) = 500
+    categories(7) = "💪 Health & Fitness": amounts(7) = 500
+    categories(8) = "👕 Clothing & Accessories": amounts(8) = 500
+    categories(9) = "🍔 Dining Out/Fast Food": amounts(9) = 500
+    categories(10) = "📦 Miscellaneous": amounts(10) = 500
+
+    For i = 1 To 10
+        ws.Cells(4 + i, 1).Value = categories(i)
+        ws.Cells(4 + i, 2).Value = amounts(i)
+        ws.Cells(4 + i, 3).Value = 0 ' Actual amount (to be filled)
+
+        ' Formula for difference
+        ws.Cells(4 + i, 4).Formula = "=C" & (4 + i) & "-B" & (4 + i)
+
+        ' Formula for percentage used
+        ws.Cells(4 + i, 5).Formula = "=IF(B" & (4 + i) & ">0,C" & (4 + i) & "/B" & (4 + i) & ",0)"
+        ws.Cells(4 + i, 5).NumberFormat = "0.00%"
+
+        ' Status formula
+        ws.Cells(4 + i, 6).Formula = "=IF(C" & (4 + i) & ">B" & (4 + i) & ",""⚠️ Over"",IF(C" & (4 + i) & ">B" & (4 + i) & "*0.8,""⚡ Near"",""✅ Good""))"
+    Next i
+
+    ' Total row
+    ws.Range("A15").Value = "TOTAL"
+    ws.Range("A15").Font.Bold = True
+    ws.Range("B15").Formula = "=SUM(B5:B14)"
+    ws.Range("C15").Formula = "=SUM(C5:C14)"
+    ws.Range("D15").Formula = "=SUM(D5:D14)"
+    ws.Range("E15").Formula = "=C15/B15"
+    ws.Range("E15").NumberFormat = "0.00%"
+
+    ' Savings row
+    ws.Range("A16").Value = "💰 SAVINGS"
+    ws.Range("A16").Font.Bold = True
+    ws.Range("A16").Interior.Color = RGB(198, 239, 206)
+    ws.Range("B16").Value = 15500
+    ws.Range("C16").Formula = "=27500-C15"
+    ws.Range("D16").Formula = "=C16-B16"
+End Sub
+
+' ====================================================================
+' DUPLICATE CURRENT MONTH SHEET FOR NEXT MONTH
+' ====================================================================
+Sub Create_Next_Month_Sheet()
+    Dim wsSource As Worksheet
+    Dim wsNew As Worksheet
+    Dim nextMonthName As String
+    Dim nextMonth As Date
+
+    ' Get current month sheet
+    Set wsSource = ActiveSheet
+
+    ' Calculate next month
+    nextMonth = DateAdd("m", 1, Date)
+    nextMonthName = Format(nextMonth, "mmm yyyy")
+
+    ' Check if next month sheet already exists
+    On Error Resume Next
+    Set wsNew = Sheets(nextMonthName)
+    On Error GoTo 0
+
+    If Not wsNew Is Nothing Then
+        MsgBox "Sheet for " & nextMonthName & " already exists!", vbExclamation
+        Exit Sub
+    End If
+
+    Application.ScreenUpdating = False
+
+    ' Copy current sheet
+    wsSource.Copy After:=wsSource
+    Set wsNew = ActiveSheet
+    wsNew.Name = nextMonthName
+
+    ' Update header
+    wsNew.Range("A1").Value = "EXPENSE TRACKER - " & UCase(nextMonthName)
+
+    ' Clear actual amounts and reset for new month
+    wsNew.Range("C5:C14").ClearContents ' Clear actual amounts
+    wsNew.Range("A22:F50").ClearContents ' Clear transaction data
+
+    ' Update tab color to indicate new month
+    wsNew.Tab.Color = RGB(255, 192, 0) ' Orange for new month
+
+    Application.ScreenUpdating = True
+
+    MsgBox "New month sheet created: " & nextMonthName & vbNewLine & _
+           "Ready for expense tracking!", vbInformation
+End Sub
+
+' ====================================================================
+' CREATE DYNAMIC CHARTS
+' ====================================================================
+Sub Create_Dynamic_Charts()
+    Dim wsDash As Worksheet
+    Set wsDash = Sheets("Dashboard")
+
+    Call Create_Budget_vs_Actual_Chart(wsDash)
+    Call Create_Expense_Category_Pie_Chart(wsDash)
+    Call Create_Monthly_Trend_Chart(wsDash)
+    Call Create_Savings_Progress_Chart(wsDash)
+End Sub
+
+' ====================================================================
+' CREATE BUDGET VS ACTUAL CHART
+' ====================================================================
+Sub Create_Budget_vs_Actual_Chart(ws As Worksheet)
+    Dim chartRange As Range
+    Dim currentSheet As Worksheet
+
+    ' Reference current month data
+    Set currentSheet = Sheets(Format(Date, "mmm yyyy"))
+    Set chartRange = currentSheet.Range("A4:C14")
+
+    ' Create chart
+    Set chartObj = ws.ChartObjects.Add(50, 200, 400, 300)
+
+    With chartObj.Chart
+        .SetSourceData chartRange
+        .ChartType = xlColumnClustered
+        .ChartTitle.Text = "💰 Budget vs Actual Spending"
+        .ChartTitle.Font.Size = 14
+        .ChartTitle.Font.Bold = True
+
+        ' Style the chart
+        .ChartArea.Interior.Color = RGB(248, 248, 248)
+        .SeriesCollection(1).Interior.Color = RGB(68, 114, 196)  ' Budget - Blue
+        .SeriesCollection(2).Interior.Color = RGB(255, 0, 0)     ' Actual - Red
+
+        ' Customize axes
+        .Axes(xlCategory).TickLabels.Font.Size = 9
+        .Axes(xlValue).TickLabels.NumberFormat = "₹#,##0"
+
+        ' Position legend
+        .Legend.Position = xlLegendPositionBottom
+    End With
+End Sub
+
+' ====================================================================
+' CREATE EXPENSE CATEGORY PIE CHART
+' ====================================================================
+Sub Create_Expense_Category_Pie_Chart(ws As Worksheet)
+    Dim chartRange As Range
+    Dim currentSheet As Worksheet
+
+    Set currentSheet = Sheets(Format(Date, "mmm yyyy"))
+    Set chartRange = currentSheet.Range("A5:A14,C5:C14")
+
+    Set chartObj = ws.ChartObjects.Add(500, 200, 350, 300)
+
+    With chartObj.Chart
+        .SetSourceData chartRange
+        .ChartType = xlPie
+        .ChartTitle.Text = "📊 Expense Breakdown by Category"
+        .ChartTitle.Font.Size = 14
+        .ChartTitle.Font.Bold = True
+
+        ' Style the chart
+        .ChartArea.Interior.Color = RGB(248, 248, 248)
+
+        ' Show data labels with percentages
+        .SeriesCollection(1).DataLabels.ShowPercentage = True
+        .SeriesCollection(1).DataLabels.ShowCategoryName = False
+        .SeriesCollection(1).DataLabels.Position = xlLabelPositionOutsideEnd
+
+        ' Position legend
+        .Legend.Position = xlLegendPositionRight
+        .Legend.Font.Size = 9
+    End With
+End Sub
+
+' ====================================================================
+' CREATE MONTHLY TREND CHART
+' ====================================================================
+Sub Create_Monthly_Trend_Chart(ws As Worksheet)
+    ' This creates a placeholder for monthly trends
+    ' Would be populated as more months are added
+
+    Set chartObj = ws.ChartObjects.Add(50, 520, 400, 250)
+
+    With chartObj.Chart
+        .ChartType = xlLine
+        .ChartTitle.Text = "📈 Monthly Spending Trend"
+        .ChartTitle.Font.Size = 14
+        .ChartTitle.Font.Bold = True
+
+        .ChartArea.Interior.Color = RGB(248, 248, 248)
+
+        ' Add placeholder data for demonstration
+        Dim tempRange As Range
+        Set tempRange = ws.Range("O25:P30")
+        tempRange.Cells(1, 1).Value = "Month"
+        tempRange.Cells(1, 2).Value = "Expenses"
+        tempRange.Cells(2, 1).Value = "Jan"
+        tempRange.Cells(2, 2).Value = 11500
+        tempRange.Cells(3, 1).Value = "Feb"
+        tempRange.Cells(3, 2).Value = 12200
+        tempRange.Cells(4, 1).Value = "Mar"
+        tempRange.Cells(4, 2).Value = 11800
+
+        .SetSourceData tempRange
+        .SeriesCollection(1).Interior.Color = RGB(146, 208, 80)
+    End With
+End Sub
+
+' ====================================================================
+' CREATE SAVINGS PROGRESS CHART
+' ====================================================================
+Sub Create_Savings_Progress_Chart(ws As Worksheet)
+    Set chartObj = ws.ChartObjects.Add(500, 520, 350, 250)
+
+    With chartObj.Chart
+        .ChartType = xlBarClustered
+        .ChartTitle.Text = "💰 Savings Progress"
+        .ChartTitle.Font.Size = 14
+        .ChartTitle.Font.Bold = True
+
+        .ChartArea.Interior.Color = RGB(248, 248, 248)
+
+        ' Add savings data
+        Dim tempRange As Range
+        Set tempRange = ws.Range("O35:P37")
+        tempRange.Cells(1, 1).Value = "Target Savings"
+        tempRange.Cells(1, 2).Value = 15500
+        tempRange.Cells(2, 1).Value = "Actual Savings"
+        tempRange.Cells(2, 2).Value = 15500
+
+        .SetSourceData tempRange
+        .SeriesCollection(1).Interior.Color = RGB(0, 176, 80)
+    End With
+End Sub
+
+' ====================================================================
+' APPLY CONDITIONAL FORMATTING
+' ====================================================================
+Sub Apply_Conditional_Formatting()
+    Dim currentSheet As Worksheet
+    Set currentSheet = Sheets(Format(Date, "mmm yyyy"))
+
+    ' Apply conditional formatting to budget variance
+    With currentSheet.Range("D5:D14")
+        .FormatConditions.Delete
+
+        ' Red for over budget
+        .FormatConditions.Add Type:=xlCellValue, Operator:=xlGreater, Formula1:="0"
+        .FormatConditions(1).Interior.Color = RGB(255, 199, 206)
+        .FormatConditions(1).Font.Color = RGB(156, 0, 6)
+
+        ' Green for under budget
+        .FormatConditions.Add Type:=xlCellValue, Operator:=xlLess, Formula1:="0"
+        .FormatConditions(1).Interior.Color = RGB(198, 239, 206)
+        .FormatConditions(1).Font.Color = RGB(0, 97, 0)
+    End With
+
+    ' Apply conditional formatting to percentage used
+    With currentSheet.Range("E5:E14")
+        .FormatConditions.Delete
+
+        ' Red for >100%
+        .FormatConditions.Add Type:=xlCellValue, Operator:=xlGreater, Formula1:="1"
+        .FormatConditions(1).Interior.Color = RGB(255, 199, 206)
+
+        ' Yellow for 80-100%
+        .FormatConditions.Add Type:=xlCellValue, Operator:=xlBetween, Formula1:="0.8", Formula2:="1"
+        .FormatConditions(2).Interior.Color = RGB(255, 235, 156)
+
+        ' Green for <80%
+        .FormatConditions.Add Type:=xlCellValue, Operator:=xlLess, Formula1:="0.8"
+        .FormatConditions(3).Interior.Color = RGB(198, 239, 206)
+    End With
+End Sub
+
+' ====================================================================
+' SETUP CATEGORY DROPDOWN LISTS
+' ====================================================================
+Sub Setup_Categories()
+    Dim currentSheet As Worksheet
+    Set currentSheet = Sheets(Format(Date, "mmm yyyy"))
+
+    ' Create category list for dropdown
+    With currentSheet.Range("C22:C50")
+        .Validation.Delete
+        .Validation.Add Type:=xlValidateList, _
+                         Formula1:="🏠 Rent/Housing,🛒 Groceries/Food,⚡ Utilities,🚌 Transportation,🧴 Personal Care,🎬 Entertainment,💪 Health & Fitness,👕 Clothing & Accessories,🍔 Dining Out/Fast Food,📦 Miscellaneous"
+    End With
+
+    ' Payment method dropdown
+    With currentSheet.Range("E22:E50")
+        .Validation.Delete
+        .Validation.Add Type:=xlValidateList, _
+                         Formula1:="💳 Debit Card,💰 Cash,🏦 Bank Transfer,📱 UPI,💳 Credit Card"
+    End With
+End Sub
+
+' ====================================================================
+' UPDATE CHARTS WHEN DATA CHANGES
+' ====================================================================
+Sub Update_All_Charts()
+    Application.ScreenUpdating = False
+
+    ' Delete existing charts and recreate
+    Dim ws As Worksheet
+    Set ws = Sheets("Dashboard")
+
+    ' Delete all chart objects
+    Dim co As ChartObject
+    For Each co In ws.ChartObjects
+        co.Delete
+    Next co
+
+    ' Recreate charts with updated data
+    Call Create_Dynamic_Charts
+
+    Application.ScreenUpdating = True
+
+    MsgBox "All charts updated with latest data!", vbInformation
+End Sub
+
+' ====================================================================
+' UTILITY: FORMAT CURRENCY
+' ====================================================================
+Sub Format_All_Currency()
+    Dim ws As Worksheet
+
+    For Each ws In Worksheets
+        If ws.Name <> "Dashboard" Then
+            ws.Range("B:D").NumberFormat = "₹#,##0"
+        End If
+    Next ws
+End Sub
+
+' ====================================================================
+' MAIN BUTTON EVENT HANDLERS
+' ====================================================================
+
+' Button to create next month
+Sub Button_Create_Next_Month()
+    Call Create_Next_Month_Sheet
+End Sub
+
+' Button to update charts
+Sub Button_Update_Charts()
+    Call Update_All_Charts
+End Sub
+
+' Button to apply formatting
+Sub Button_Apply_Formatting()
+    Call Apply_Conditional_Formatting
+    Call Format_All_Currency
+    MsgBox "Formatting applied successfully!", vbInformation
+End Sub
